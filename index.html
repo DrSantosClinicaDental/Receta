@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Recetario Médico - Dr. Santos</title>
+    <style>
+        :root {
+            --primary-color: #004b87;
+            --secondary-color: #007bb5;
+            --bg-color: #f4f7f6;
+            --text-color: #333;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 0;
+        }
+
+        /* --- PANTALLA DE LOGIN --- */
+        #login-screen {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background-color: #e9ecef;
+        }
+
+        .login-box {
+            background: white;
+            padding: 40px;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            text-align: center;
+            width: 100%;
+            max-width: 350px;
+        }
+
+        .login-box h2 { color: var(--primary-color); margin-bottom: 20px; }
+        .login-box input {
+            width: 90%;
+            padding: 10px;
+            margin: 10px 0;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+        .login-box button {
+            width: 100%;
+            padding: 10px;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .login-box button:hover { background-color: var(--secondary-color); }
+        #login-error { color: red; font-size: 0.9em; display: none; margin-top: 10px; }
+
+        /* --- INTERFAZ PRINCIPAL --- */
+        #app-screen { display: none; padding: 20px; max-width: 1200px; margin: auto; }
+        
+        .header-app {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid var(--primary-color);
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+        }
+
+        .grid-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        }
+
+        .card h3 { color: var(--primary-color); margin-top: 0; border-bottom: 1px solid #eee; padding-bottom: 10px; }
+        
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; font-weight: bold; margin-bottom: 5px; font-size: 0.9em; }
+        .form-group input, .form-group select, .form-group textarea {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+
+        .btn-action {
+            padding: 10px 20px;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            margin-right: 10px;
+        }
+        .btn-action.clear { background-color: #6c757d; }
+        .btn-action:hover { opacity: 0.9; }
+        
+        .cedula-highlight {
+            background-color: #fff3cd;
+            border: 1px solid #ffeeba !important;
+        }
+
+        /* --- RECETA (VISTA DE IMPRESIÓN COFEPRIS) --- */
+        #receta-print {
+            display: none;
+            background: white;
+            width: 21.59cm; 
+            height: 27.94cm; 
+            padding: 2cm;
+            box-sizing: border-box;
+            margin: auto;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+
+        .receta-header { text-align: center; border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 20px; }
+        .receta-header h1 { margin: 0; font-size: 24px; color: #000; }
+        .receta-header h2 { margin: 5px 0; font-size: 18px; color: #333; }
+        .receta-header p { margin: 2px 0; font-size: 12px; }
+        
+        .receta-info-paciente { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 14px; margin-bottom: 20px; border-bottom: 1px solid #ccc; padding-bottom: 10px; }
+        .receta-cuerpo { min-height: 400px; }
+        .receta-cuerpo h2 { font-size: 20px; margin-bottom: 10px; }
+        
+        .prescripcion-item { margin-bottom: 15px; font-size: 14px; line-height: 1.5; }
+        
+        .receta-footer { text-align: center; margin-top: 50px; font-size: 14px; }
+        .firma-linea { border-top: 1px solid #000; width: 250px; margin: 0 auto 5px auto; }
+
+        /* --- MEDIA QUERY PARA IMPRESIÓN --- */
+        @media print {
+            body { background: white; }
+            #login-screen, #app-screen { display: none !important; }
+            #receta-print {
+                display: block !important;
+                box-shadow: none;
+                width: 100%;
+                height: 100%;
+                padding: 0;
+                margin: 0;
+            }
+            @page { margin: 1cm; size: letter; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="login-screen">
+        <div class="login-box">
+            <h2>Acceso Restringido</h2>
+            <input type="text" id="username" placeholder="Usuario">
+            <input type="password" id="password" placeholder="Contraseña">
+            <button onclick="verificarLogin()">Entrar al Sistema</button>
+            <p id="login-error">Credenciales incorrectas.</p>
+        </div>
+    </div>
+
+    <div id="app-screen">
+        <div class="header-app">
+            <h2>Dr. Santos - Sistema de Recetas Clínicas</h2>
+            <button class="btn-action" onclick="cerrarSesion()">Cerrar Sesión</button>
+        </div>
+
+        <div class="grid-container">
+            <div class="card">
+                <h3>1. Datos de la Consulta</h3>
+                
+                <div class="form-group">
+                    <label>Cédula Profesional (Obligatorio por seguridad):</label>
+                    <input type="text" id="med_cedula" class="cedula-highlight" placeholder="Ej. 12345678">
+                </div>
+                
+                <hr style="border: 0; border-top: 1px solid #eee; margin: 15px 0;">
+
+                <div class="form-group">
+                    <label>Nombre del Paciente:</label>
+                    <input type="text" id="pac_nombre">
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                    <div class="form-group">
+                        <label>Edad:</label>
+                        <input type="text" id="pac_edad">
+                    </div>
+                    <div class="form-group">
+                        <label>Peso (kg):</label>
+                        <input type="number" id="pac_peso" step="0.1" oninput="calcularDosis()">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Alergias:</label>
+                    <input type="text" id="pac_alergias" value="Negadas">
+                </div>
+                <div class="form-group">
+                    <label>Diagnóstico:</label>
+                    <input type="text" id="pac_dx">
+                </div>
+                <div class="form-group">
+                    <label>Fecha de Consulta:</label>
+                    <input type="date" id="pac_fecha">
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>2. Vademécum y Calculadora</h3>
+                <div class="form-group">
+                    <label>Seleccionar Medicamento:</label>
+                    <select id="med_seleccion" onchange="actualizarPresentaciones()">
+                        <option value="">-- Selecciona un fármaco --</option>
+                        <optgroup label="Analgésicos / AINEs">
+                            <option value="Ibuprofeno">Ibuprofeno</option>
+                            <option value="Paracetamol">Paracetamol</option>
+                            <option value="Ketorolaco">Ketorolaco</option>
+                        </optgroup>
+                        <optgroup label="Antibióticos">
+                            <option value="Amoxicilina">Amoxicilina</option>
+                            <option value="Clindamicina">Clindamicina</option>
+                        </optgroup>
+                        <optgroup label="Corticoesteroides">
+                            <option value="Dexametasona">Dexametasona</option>
+                        </optgroup>
+                        <optgroup label="Antisépticos">
+                            <option value="Clorhexidina">Clorhexidina</option>
+                        </optgroup>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label>Presentación Exacta (México):</label>
+                    <select id="med_presentacion" onchange="calcularDosis()">
+                        <option value="">-- Selecciona primero el fármaco --</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>Dosis / Indicación Calculada Automáticamente:</label>
+                    <textarea id="med_indicacion" rows="3"></textarea>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                    <div class="form-group">
+                        <label>Frecuencia:</label>
+                        <input type="text" id="med_frecuencia" placeholder="Ej. Cada 8 horas">
+                    </div>
+                    <div class="form-group">
+                        <label>Duración:</label>
+                        <input type="text" id="med_duracion" placeholder="Ej. Por 5 días">
+                    </div>
+                </div>
+
+                <button class="btn-action" onclick="agregarMedicamento()">+ Agregar a Receta</button>
+            </div>
+        </div>
+
+        <div class="card" style="margin-top: 20px;">
+            <h3>3. Resumen de Receta y Acciones</h3>
+            <ul id="lista_prescripciones" style="margin-bottom: 20px;"></ul>
+            
+            <button class="btn-action" onclick="generarPDF()">Generar e Imprimir Receta</button>
+            <button class="btn-action clear" onclick="limpiarFormulario()">Limpiar Todo</button>
+        </div>
+    </div>
+
+    <div id="receta-print">
+        <div class="receta-header">
+            <h1>Dr. Santos Clínica Dental</h1>
+            <h2>C. D. Sebastian Roberto Santos Sanchez</h2>
+            <p><strong>Cirujano Dentista egresado de la UACJ</strong></p>
+            <p>Avenida Plutarco Elías Calles #315, Colegio, 32340, Ciudad Juárez, Chihuahua.</p>
+            <p>Cédula Profesional: <strong id="print_cedula"></strong> | Tel: +52 (614) 780 4673</p>
+        </div>
+
+        <div class="receta-info-paciente">
+            <div><strong>Paciente:</strong> <span id="print_nombre"></span></div>
+            <div><strong>Fecha:</strong> <span id="print_fecha"></span></div>
+            <div><strong>Edad:</strong> <span id="print_edad"></span></div>
+            <div><strong>Peso:</strong> <span id="print_peso"></span></div>
+            <div><strong>Alergias:</strong> <span id="print_alergias"></span></div>
+            <div><strong>Diagnóstico:</strong> <span id="print_dx"></span></div>
+        </div>
+
+        <div class="receta-cuerpo">
+            <h2>Rx.</h2>
+            <div id="print_cuerpo_receta"></div>
+        </div>
+
+        <div class="receta-footer">
+            <div class="firma-linea"></div>
+            <p><strong>C. D. Sebastian Roberto Santos Sanchez</strong></p>
+            <p>Firma del Médico</p>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. SISTEMA DE LOGIN (Bloqueo Visual Front-End) ---
+        function verificarLogin() {
+            const user = document.getElementById('username').value;
+            const pass = document.getElementById('password').value;
+            
+            if(user === 'admin' && pass === 'drsantos2026') {
+                document.getElementById('login-screen').style.display = 'none';
+                document.getElementById('app-screen').style.display = 'block';
+                document.getElementById('pac_fecha').valueAsDate = new Date();
+            } else {
+                document.getElementById('login-error').style.display = 'block';
+            }
+        }
+
+        function cerrarSesion() {
+            document.getElementById('login-screen').style.display = 'flex';
+            document.getElementById('app-screen').style.display = 'none';
+            document.getElementById('username').value = '';
+            document.getElementById('password').value = '';
+            document.getElementById('login-error').style.display = 'none';
+            limpiarFormulario();
+        }
+
+        // --- 2. BASE DE DATOS MÉDICA (Exacta para México) ---
+        const VADEMECUM = {
+            "Ibuprofeno": [
+                { nombre: "Tableta 400 mg", tipo: "adulto", dosisTxt: "Tomar 1 tableta de 400 mg por vía oral" },
+                { nombre: "Tableta 600 mg", tipo: "adulto", dosisTxt: "Tomar 1 tableta de 600 mg por vía oral" },
+                { nombre: "Suspensión 100mg/5ml", tipo: "pediatrico", mg_kg_dosis: 10, concentracion_mg_ml: 20, via: "vía oral" }
+            ],
+            "Paracetamol": [
+                { nombre: "Tableta 500 mg", tipo: "adulto", dosisTxt: "Tomar 1 tableta de 500 mg por vía oral" },
+                { nombre: "Tableta 750 mg", tipo: "adulto", dosisTxt: "Tomar 1 tableta de 750 mg por vía oral" },
+                { nombre: "Suspensión 160mg/5ml", tipo: "pediatrico", mg_kg_dosis: 15, concentracion_mg_ml: 32, via: "vía oral" },
+                { nombre: "Gotas 100mg/ml", tipo: "pediatrico", mg_kg_dosis: 15, concentracion_mg_ml: 100, via: "vía oral" }
+            ],
+            "Amoxicilina": [
+                { nombre: "Cápsula 500 mg", tipo: "adulto", dosisTxt: "Tomar 1 cápsula de 500 mg por vía oral" },
+                { nombre: "Suspensión 250mg/5ml", tipo: "pediatrico", mg_kg_dosis: 15, concentracion_mg_ml: 50, via: "vía oral" },
+                { nombre: "Suspensión 500mg/5ml", tipo: "pediatrico", mg_kg_dosis: 15, concentracion_mg_ml: 100, via: "vía oral" }
+            ],
+            "Ketorolaco": [
+                { nombre: "Tableta 10 mg", tipo: "adulto", dosisTxt: "Tomar 1 tableta de 10 mg por vía oral" },
+                { nombre: "Tableta Sublingual 30 mg", tipo: "adulto", dosisTxt: "Colocar 1 tableta de 30 mg debajo de la lengua" }
+            ],
+            "Clindamicina": [
+                { nombre: "Cápsula 300 mg", tipo: "adulto", dosisTxt: "Tomar 1 cápsula de 300 mg por vía oral" }
+            ],
+            "Dexametasona": [
+                { nombre: "Tableta 0.5 mg", tipo: "adulto", dosisTxt: "Tomar 1 tableta de 0.5 mg por vía oral" },
+                { nombre: "Tableta 8 mg", tipo: "adulto", dosisTxt: "Tomar 1 tableta de 8 mg por vía oral" },
+                { nombre: "Sol. Inyectable 8mg/2ml", tipo: "adulto", dosisTxt: "Aplicar 1 ampolleta (8mg) por vía intramuscular" }
+            ],
+            "Clorhexidina": [
+                { nombre: "Enjuague Bucal 0.12%", tipo: "topico", dosisTxt: "Realizar enjuague bucal con 15 ml sin diluir" }
+            ]
+        };
+
+        let prescripcionesActuales = [];
+
+        // --- 3. LÓGICA DE CALCULADORA ---
+        function actualizarPresentaciones() {
+            const farmaco = document.getElementById('med_seleccion').value;
+            const selectPres = document.getElementById('med_presentacion');
+            selectPres.innerHTML = '<option value="">-- Selecciona presentación --</option>';
+            
+            if(farmaco && VADEMECUM[farmaco]) {
+                VADEMECUM[farmaco].forEach((pres, index) => {
+                    let opt = document.createElement('option');
+                    opt.value = index;
+                    opt.textContent = pres.nombre;
+                    selectPres.appendChild(opt);
+                });
+            }
+            document.getElementById('med_indicacion').value = '';
+        }
+
+        function calcularDosis() {
+            const farmaco = document.getElementById('med_seleccion').value;
+            const presIndex = document.getElementById('med_presentacion').value;
+            const peso = parseFloat(document.getElementById('pac_peso').value);
+            const textArea = document.getElementById('med_indicacion');
+
+            if(!farmaco || presIndex === "") return;
+
+            const presentacion = VADEMECUM[farmaco][presIndex];
+
+            if(presentacion.tipo === "adulto" || presentacion.tipo === "topico") {
+                textArea.value = presentacion.dosisTxt;
+            } else if (presentacion.tipo === "pediatrico") {
+                if(isNaN(peso) || peso <= 0) {
+                    textArea.value = "Por favor, ingresa el peso del paciente (kg) para calcular la dosis pediátrica en ml.";
+                    return;
+                }
+                const dosisMg = peso * presentacion.mg_kg_dosis;
+                const dosisMl = (dosisMg / presentacion.concentracion_mg_ml).toFixed(1);
+                let tipoMedida = presentacion.nombre.includes("Gotas") ? "gotas (aprox " + Math.round(dosisMl*20) + " gotas)" : "ml";
+                
+                textArea.value = `Tomar ${dosisMl} ${tipoMedida} por ${presentacion.via} (Dosis calculada para ${peso}kg a ${presentacion.mg_kg_dosis}mg/kg)`;
+            }
+        }
+
+        function agregarMedicamento() {
+            const farmaco = document.getElementById('med_seleccion').value;
+            const presSelect = document.getElementById('med_presentacion');
+            const presentacion = presSelect.options[presSelect.selectedIndex]?.text;
+            const indicacion = document.getElementById('med_indicacion').value;
+            const frecuencia = document.getElementById('med_frecuencia').value;
+            const duracion = document.getElementById('med_duracion').value;
+
+            if(!farmaco || !presentacion || !indicacion || !frecuencia || !duracion) {
+                alert("Por favor, llena todos los campos de la prescripción.");
+                return;
+            }
+
+            const recetaFinal = `<strong>${farmaco} - ${presentacion}</strong><br>${indicacion}, ${frecuencia} ${duracion}.`;
+            prescripcionesActuales.push(recetaFinal);
+            
+            actualizarListaPrescripciones();
+            
+            document.getElementById('med_seleccion').value = '';
+            document.getElementById('med_presentacion').innerHTML = '<option value="">-- Selecciona primero el fármaco --</option>';
+            document.getElementById('med_indicacion').value = '';
+            document.getElementById('med_frecuencia').value = '';
+            document.getElementById('med_duracion').value = '';
+        }
+
+        function actualizarListaPrescripciones() {
+            const lista = document.getElementById('lista_prescripciones');
+            lista.innerHTML = '';
+            prescripcionesActuales.forEach((pres, index) => {
+                lista.innerHTML += `<li>${pres} <button onclick="eliminarMed(${index})" style="color:red; border:none; background:none; cursor:pointer;">[X]</button></li>`;
+            });
+        }
+
+        function eliminarMed(index) {
+            prescripcionesActuales.splice(index, 1);
+            actualizarListaPrescripciones();
+        }
+
+        // --- 4. GENERACIÓN DE RECETA (IMPRESIÓN / PDF) ---
+        function generarPDF() {
+            const cedulaInput = document.getElementById('med_cedula').value.trim();
+            
+            if(!cedulaInput) {
+                alert("ACCESO DENEGADO: Debes ingresar tu Cédula Profesional antes de generar la receta.");
+                document.getElementById('med_cedula').focus();
+                return;
+            }
+
+            if(prescripcionesActuales.length === 0) {
+                alert("No has agregado ningún medicamento a la receta.");
+                return;
+            }
+
+            // Inyectar Cédula en el formato de impresión
+            document.getElementById('print_cedula').innerText = cedulaInput;
+
+            // Pasar datos del form a la plantilla de impresión
+            document.getElementById('print_nombre').innerText = document.getElementById('pac_nombre').value;
+            
+            const fechaInput = document.getElementById('pac_fecha').value;
+            if(fechaInput) {
+                const parts = fechaInput.split('-');
+                document.getElementById('print_fecha').innerText = `${parts[2]}/${parts[1]}/${parts[0]}`;
+            }
+
+            document.getElementById('print_edad').innerText = document.getElementById('pac_edad').value;
+            document.getElementById('print_peso').innerText = document.getElementById('pac_peso').value ? document.getElementById('pac_peso').value + ' kg' : 'N/A';
+            document.getElementById('print_alergias').innerText = document.getElementById('pac_alergias').value;
+            document.getElementById('print_dx').innerText = document.getElementById('pac_dx').value;
+
+            const cuerpoReceta = document.getElementById('print_cuerpo_receta');
+            cuerpoReceta.innerHTML = '';
+            prescripcionesActuales.forEach((pres, i) => {
+                cuerpoReceta.innerHTML += `<div class="prescripcion-item">${i+1}. ${pres}</div>`;
+            });
+
+            window.print();
+        }
+
+        function limpiarFormulario() {
+            if(confirm("¿Estás seguro de limpiar todos los datos de la receta actual?")) {
+                document.getElementById('med_cedula').value = '';
+                document.getElementById('pac_nombre').value = '';
+                document.getElementById('pac_edad').value = '';
+                document.getElementById('pac_peso').value = '';
+                document.getElementById('pac_alergias').value = 'Negadas';
+                document.getElementById('pac_dx').value = '';
+                prescripcionesActuales = [];
+                actualizarListaPrescripciones();
+            }
+        }
+    </script>
+</body>
+</html>
